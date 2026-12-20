@@ -1,0 +1,28 @@
+name: Batocera portable ARM64 toolchain
+on:
+  push:
+    paths:
+      - 'batocera/bootstrap_deps.py'
+      - 'batocera/launcher.py'
+      - '.github/workflows/batocera-portable.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download and verify published dependencies
+        run: python3 batocera/bootstrap_deps.py download "$RUNNER_TEMP/archives"
+      - name: Install and verify ARM64 compiler and Capstone
+        run: python3 batocera/bootstrap_deps.py install "$RUNNER_TEMP/archives" --base "$RUNNER_TEMP/emues3"
+      - name: Synthetic translated runtime with portable toolchain
+        run: |
+          export PATH="$RUNNER_TEMP/emues3/deps-v1/bin:$PATH"
+          export PYTHONPATH="$RUNNER_TEMP/emues3/deps-v1/python"
+          command -v clang
+          python3 EmuES3-LocalProbe-Recovery-V79.py --selftest --decoder capstone --require-arm64
