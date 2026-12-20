@@ -28,13 +28,15 @@ jobs:
       - name: Install test dependencies
         run: |
           python3 -m venv .venv
-          .venv/bin/python -m pip install 'capstone>=5,<6' 'unicorn>=2,<3'
+          .venv/bin/python -m pip install 'capstone==5.0.9' 'unicorn==2.1.4'
           .venv/bin/python -m pip freeze
       - name: Syntax validation
-        run: .venv/bin/python -m py_compile EmuES3-V21.py EmuES3-Recovery-V78.py EmuES3-LocalProbe-Recovery-V78.py
+        run: .venv/bin/python -m py_compile EmuES3-V21.py EmuES3-Recovery-V79.py EmuES3-LocalProbe-Recovery-V79.py
+      - name: Recovery regressions
+        run: .venv/bin/python -m unittest discover -s tests -v
       - name: PE32 and reference CPU
-        run: .venv/bin/python EmuES3-Recovery-V78.py --selftest
+        run: .venv/bin/python EmuES3-Recovery-V79.py --selftest
       - name: Translated CPU (native host)
         env:
           ARM_FLAG: ${{ matrix.arm_flag }}
-        run: .venv/bin/python EmuES3-LocalProbe-Recovery-V78.py --selftest --decoder capstone $ARM_FLAG
+        run: .venv/bin/python EmuES3-LocalProbe-Recovery-V79.py --selftest --decoder capstone $ARM_FLAG
