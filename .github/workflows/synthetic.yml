@@ -1,0 +1,40 @@
+name: EmuES3 synthetic validation
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86-64
+            arm_flag: ''
+          - runner: ubuntu-24.04-arm
+            arch: ARM64
+            arm_flag: --require-arm64
+    name: ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install test dependencies
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install 'capstone>=5,<6' 'unicorn>=2,<3'
+          .venv/bin/python -m pip freeze
+      - name: Syntax validation
+        run: .venv/bin/python -m py_compile EmuES3-V21.py EmuES3-Recovery-V78.py EmuES3-LocalProbe-Recovery-V78.py
+      - name: PE32 and reference CPU
+        run: .venv/bin/python EmuES3-Recovery-V78.py --selftest
+      - name: Translated CPU (native host)
+        env:
+          ARM_FLAG: ${{ matrix.arm_flag }}
+        run: .venv/bin/python EmuES3-LocalProbe-Recovery-V78.py --selftest --decoder capstone $ARM_FLAG
