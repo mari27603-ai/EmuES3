@@ -72,7 +72,7 @@ def install(folder,base):
                 if path.is_absolute() or '..' in path.parts:raise ValueError('unsafe wheel path')
             wheel.extractall(stage/'python')
         bindir=stage/'bin';bindir.mkdir();cache=stage/'zig-cache';cache.mkdir()
-        wrapper=bindir/'cc';wrapper.write_text('#!/bin/sh\nset -eu\nD=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)\nexport ZIG_GLOBAL_CACHE_DIR="$D/zig-cache"\nexport ZIG_LOCAL_CACHE_DIR="$D/zig-cache/local"\nexec "$D/zig-aarch64-linux-0.15.2/zig" cc -target aarch64-linux-gnu.2.34 "$@"\n')
+        wrapper=bindir/'cc';wrapper.write_text('#!/bin/sh\nset -eu\nD=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)\nexport ZIG_GLOBAL_CACHE_DIR="$D/zig-cache"\nexport ZIG_LOCAL_CACHE_DIR="$D/zig-cache/local"\nif [ "$#" -eq 1 ] && [ "$1" = --version ]; then\n  printf "Zig C compiler "\n  exec "$D/zig-aarch64-linux-0.15.2/zig" version\nfi\nexec "$D/zig-aarch64-linux-0.15.2/zig" cc -target aarch64-linux-gnu "$@"\n')
         wrapper.chmod(0o755)
         (bindir/'clang').symlink_to('cc')
         verify(stage)
