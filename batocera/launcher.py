@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Batocera launch adapter for the bounded EmuES3 V79 diagnostic runtime."""
 import json
+import os
 from pathlib import Path
 import platform
 import shutil
@@ -35,6 +36,12 @@ def main():
                 raise ValueError('local executable missing: ' + str(exe))
             if platform.machine().lower() not in ('aarch64', 'arm64'):
                 raise ValueError('native ARM64 expected')
+            deps=BASE/'deps-v1'
+            if deps.is_dir():
+                os.environ['PATH']=str(deps/'bin')+os.pathsep+os.environ.get('PATH','')
+                vendor=str(deps/'python')
+                sys.path.insert(0,vendor)
+                os.environ['PYTHONPATH']=vendor+os.pathsep+os.environ.get('PYTHONPATH','')
             if not (shutil.which('clang') or shutil.which('cc')):
                 raise ValueError('native C compiler unavailable on Batocera')
             import capstone  # ARM64 requires the x86 decoder, not a host x86 objdump.
