@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """Batocera launch adapter for the bounded EmuES3 V79 diagnostic runtime."""
 import json
-import os
 from pathlib import Path
 import platform
 import shutil
 import subprocess
 import sys
-import time
 
 BASE = Path(__file__).resolve().parent
 USERDATA = BASE.parent.parent
@@ -28,6 +26,8 @@ def main():
             if entry.parent != ROMS.resolve() or entry.suffix != '.emues3':
                 raise ValueError('invalid EmuES3 launcher entry')
             data = json.loads(entry.read_text(encoding='utf-8'))
+            if not isinstance(data, dict) or not isinstance(data.get('exe'),str):
+                raise ValueError('invalid EmuES3 launch descriptor')
             if data.get('mode') != 'diagnostic':
                 raise ValueError('only diagnostic launches are supported by V79')
             exe = Path(data['exe']).resolve()
