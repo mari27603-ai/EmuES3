@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -57,7 +58,30 @@ def verify(deps):
     print('ARM64 shared library compiled and loaded successfully')
 
 
-def install(folder,base):
+def extract_zig(source,stage,expanded=None,expanded_sha=None):
+    # Batocera's Buildroot Python may have no _lzma module. The compressed
+    # source is SHA-256 verified before this function is called.
+    if expanded is not None:
+        if not expanded_sha or sha(expanded)!=expanded_sha:raise ValueError('expanded tar checksum mismatch')
+        with tarfile.open(expanded,'r:') as archive:archive.extractall(stage,filter='data')
+        return
+    try:
+        with tarfile.open(source,'r:xz') as archive:archive.extractall(stage,filter='data')
+        return
+    except tarfile.CompressionError:
+        pass
+    xz=shutil.which('xz')
+    seven=shutil.which('7z') or shutil.which('7zz') or shutil.which('7za')
+    if xz:cmd=[xz,'-dc','--',str(source)]
+    elif seven:cmd=[seven,'x','-so',str(source)]
+    else:raise ValueError('No XZ decoder on target; supply a verified --expanded-tar from Termux')
+    with tempfile.TemporaryDirectory(prefix='.zig-unpack-',dir=stage.parent) as temp:
+        raw=Path(temp)/'zig.tar'
+        with raw.open('wb') as out:subprocess.run(cmd,stdout=out,check=True,timeout=300)
+        with tarfile.open(raw,'r:') as archive:archive.extractall(stage,filter='data')
+
+
+def install(folder,base,expanded=None,expanded_sha=None):
     if platform.machine().lower() not in ('aarch64','arm64'):raise ValueError('installation must run on ARM64 Linux')
     for name,digest in ((ZIG_NAME,ZIG_SHA),(CAP_NAME,CAP_SHA)):
         if sha(folder/name)!=digest:raise ValueError('checksum mismatch: '+name)
@@ -65,7 +89,7 @@ def install(folder,base):
     if target.exists():verify(target);return
     with tempfile.TemporaryDirectory(prefix='.deps-stage-',dir=base) as temp:
         stage=Path(temp)/'deps-v1';stage.mkdir()
-        with tarfile.open(folder/ZIG_NAME,'r:xz') as archive:archive.extractall(stage,filter='data')
+        extract_zig(folder/ZIG_NAME,stage,expanded,expanded_sha)
         with zipfile.ZipFile(folder/CAP_NAME) as wheel:
             for entry in wheel.infolist():
                 path=Path(entry.filename)
@@ -81,9 +105,9 @@ def install(folder,base):
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['download','install','verify']);p.add_argument('folder',type=Path);p.add_argument('--base',type=Path,default=Path('/userdata/system/emues3'));a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['download','install','verify']);p.add_argument('folder',type=Path);p.add_argument('--base',type=Path,default=Path('/userdata/system/emues3'));p.add_argument('--expanded-tar',type=Path);p.add_argument('--expanded-sha');a=p.parse_args()
     if a.action=='download':download(a.folder)
-    elif a.action=='install':install(a.folder,a.base)
+    elif a.action=='install':install(a.folder,a.base,a.expanded_tar,a.expanded_sha)
     else:verify(a.base/'deps-v1')
 
 
