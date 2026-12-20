@@ -1,0 +1,23 @@
+# Local proprietary binaries and assets (never commit)
+original/
+original-recovered/
+*.exe
+*.EXE
+*.dll
+*.DLL
+*.7z
+*.zip
+*.iso
+*.bin
+*.so
+*.dylib
+
+# Generated reports, native outputs and caches
+emulift/
+out/
+native-cache*/
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
