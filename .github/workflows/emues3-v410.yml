@@ -1,0 +1,31 @@
+name: EmuES3 V410
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  boot-check:
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Validate isolated process startup
+        run: |
+          uname -m
+          sudo python3 - <<'PY'
+          import ctypes, os, subprocess
+          before=os.readlink('/proc/self/ns/net')
+          libc=ctypes.CDLL(None,use_errno=True)
+          assert libc.unshare(0x40000000)==0, ctypes.get_errno()
+          assert before != os.readlink('/proc/self/ns/net')
+          subprocess.run(['ip','link','set','lo','up'],check=True)
+          subprocess.run(['ip','route'],check=True)
+          r=subprocess.run(['timeout','1','sleep','3'])
+          assert r.returncode==124
+          print('Namespace and timeout handling PASS')
+          PY
+      - name: Inspect public Linux regression evidence
+        run: |
+          curl -fsSL --max-time 30 https://raw.githubusercontent.com/aderumier/windowsarcadeloader/HEAD/tools/linux-retest-status.json -o /tmp/linux-status.json
+          python3 -m json.tool /tmp/linux-status.json >/tmp/linux-status.txt
+          grep -i -A 12 -B 2 -E 'mario-kart-arcade-gp-dx|point-blank-x' /tmp/linux-status.txt
