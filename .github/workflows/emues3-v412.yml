@@ -1,0 +1,32 @@
+name: EmuES3 V412 SDL3
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build pkg-config libasound2-dev libpulse-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libwayland-dev libxkbcommon-dev libudev-dev libdrm-dev libgbm-dev libegl-dev libgl-dev libvulkan-dev
+          git clone --depth 1 --branch release-3.2.28 https://github.com/libsdl-org/SDL.git sdl
+          cmake -S sdl -B sdl-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSDL_TESTS=OFF -DSDL_SHARED=ON -DSDL_STATIC=OFF
+          cmake --build sdl-build -j2
+          sudo cmake --install sdl-build
+          sudo ldconfig
+          pkg-config --modversion sdl3
+      - name: Build and test upstream
+        run: |
+          git clone --depth 1 https://github.com/aderumier/windowsarcadeloader.git upstream
+          cd upstream
+          git rev-parse HEAD
+          cargo test --locked -j2
+          cargo build --locked -j2
+          file target/debug/arcade-loader
+          ldd target/debug/arcade-loader
+          ! ldd target/debug/arcade-loader | grep 'not found'
