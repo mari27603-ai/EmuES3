@@ -1,0 +1,41 @@
+name: EmuES3 V411 upstream
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  upstream:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Retrieve upstream source
+        run: |
+          git clone --depth 1 https://github.com/aderumier/windowsarcadeloader.git upstream
+          cd upstream
+          git rev-parse HEAD
+          ls -la
+          find . -maxdepth 3 -type f \( -name CMakeLists.txt -o -name Cargo.toml -o -name Makefile -o -name pyproject.toml -o -name meson.build \) -print
+      - name: Inspect build instructions and game references
+        run: |
+          cd upstream
+          git grep -inE 'Mario Kart Arcade GP DX|Point Blank X|1360x768|1360.768' | cut -c1-300 | head -100 || true
+          find .github/workflows -type f -maxdepth 1 -exec cat {} \; 2>/dev/null || true
+      - name: Validate Python and shell syntax
+        run: |
+          cd upstream
+          python3 -m compileall -q .
+          git ls-files '*.sh' -z | xargs -0 -r -n1 bash -n
+      - name: Compile native project if supported
+        run: |
+          cd upstream
+          if test -f CMakeLists.txt; then
+            cmake -S . -B /tmp/wal-build
+            cmake --build /tmp/wal-build -j2
+            ctest --test-dir /tmp/wal-build --output-on-failure
+          elif test -f Cargo.toml; then
+            cargo test --locked
+          else
+            echo 'No supported root build detected; native compilation not validated'
+          fi
