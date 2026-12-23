@@ -1,0 +1,35 @@
+name: Rebuild preflight
+on:
+  push:
+    branches: [rebuild-v01]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  archive-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Synthetic archive tests
+        run: |
+          python - <<'PY'
+          import tempfile, zipfile
+          from pathlib import Path
+          from tools.rebuild_preflight import inspect_archive
+          with tempfile.TemporaryDirectory() as d:
+              p = Path(d)/"test.zip"
+              for names, expected in [
+                  (["game/MK_AGP3_FINAL.exe", "game/Data/test.bin"], True),
+                  (["game/MK_AGP3_FINAL.exe"], False),
+                  (["MK_AGP3_FINAL.exe", "Data/test.bin", "../escape"], False),
+                  (["a/MK_AGP3_FINAL.exe", "b/MK_AGP3_FINAL.exe", "Data/test.bin"], False),
+              ]:
+                  with zipfile.ZipFile(p, "w") as z:
+                      for n in names:
+                          z.writestr(n, b"synthetic")
+                  assert inspect_archive(p)["passed"] == expected, names
+              print("Four synthetic archive tests passed")
+          PY
